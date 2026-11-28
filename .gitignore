@@ -1,0 +1,26 @@
+# 构建产物
+build/
+out.apk
+*.apk
+*.idsig
+
+# 本地依赖（用 tools/fetch-deps.sh 下载）
+tools/*.jar
+
+# 签名密钥，绝对不要提交
+keystore.p12
+*.jks
+*.keystore
+
+# 反编译/分析用的中间文件
+shelf/
+jadx/
+smali/
+dex/
+*.dump
+
+# 编辑器
+.idea/
+.vscode/
+*.iml
+.DS_Store

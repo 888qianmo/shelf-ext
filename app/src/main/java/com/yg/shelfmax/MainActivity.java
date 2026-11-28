@@ -1,0 +1,94 @@
+package com.yg.shelfmax;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.os.Bundle;
+import android.view.View;
+import android.widget.TextView;
+import android.widget.Toast;
+
+/** 说明页：状态、步骤、排查命令。真正的逻辑在 MainHook 里。 */
+public class MainActivity extends Activity {
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_main);
+
+        String ver = "";
+        try {
+            ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Throwable ignored) {
+        }
+        TextView chip = (TextView) findViewById(R.id.versionChip);
+        if (chip != null) {
+            chip.setText(ver.length() > 0
+                    ? ("模块 " + ver + " · 适配速览 17.0.54")
+                    : getString(R.string.chip_default));
+        }
+
+        View copy = findViewById(R.id.btnCopy);
+        if (copy != null) {
+            copy.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    try {
+                        ClipboardManager cm = (ClipboardManager)
+                                getSystemService(Context.CLIPBOARD_SERVICE);
+                        if (cm != null) {
+                            cm.setPrimaryClip(ClipData.newPlainText("logcat", getString(R.string.cmd_copy)));
+                            Toast.makeText(MainActivity.this, R.string.copied, Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                    Toast.makeText(MainActivity.this, R.string.copied, Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
+        View lsposed = findViewById(R.id.btnLsposed);
+        if (lsposed != null) {
+            lsposed.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    try {
+                        Intent i = getPackageManager().getLaunchIntentForPackage("org.lsposed.manager");
+                        if (i == null) {
+                            Toast.makeText(MainActivity.this, R.string.no_lsposed, Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(i);
+                    } catch (Throwable t) {
+                        Toast.makeText(MainActivity.this, R.string.no_lsposed, Toast.LENGTH_SHORT).show();
+                    }
+                }
+            });
+        }
+
+        View about = findViewById(R.id.btnAbout);
+        if (about != null) {
+            about.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle(R.string.btn_about)
+                            .setMessage(R.string.about_text)
+                            .setPositiveButton(android.R.string.ok, new DialogInterface.OnClickListener() {
+                                @Override
+                                public void onClick(DialogInterface d, int w) {
+                                    d.dismiss();
+                                }
+                            })
+                            .show();
+                }
+            });
+        }
+    }
+}

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="xposedscope">
+        <item>com.coloros.assistantscreen</item>
+        <item>com.oplus.assistantscreen</item>
+        <item>com.heytap.assistantscreen</item>
+        <item>com.coloros.smartsidebar</item>
+        <item>com.oplus.shelf</item>
+        <item>com.oppo.assistantscreen</item>
+    </string-array>
+</resources>
