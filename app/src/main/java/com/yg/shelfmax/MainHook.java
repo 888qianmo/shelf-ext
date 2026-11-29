@@ -62,6 +62,7 @@ public class MainHook implements IXposedHookLoadPackage {
             "com.oplus.shelf",
             "com.oppo.assistantscreen",
             "com.android.launcher",   // 速览页在桌面进程里渲染卡片
+            "com.coloros.gallery3d",  // 相册：自选照片的选图与卡片编辑在这里
             "com.oplus.ohome",
     };
     private static final Pattern CLASS_KEY =
@@ -105,6 +106,9 @@ public class MainHook implements IXposedHookLoadPackage {
         hookDesktopCards(lp.classLoader);
         hookSweep(lp.classLoader);
         hookGif(lp.classLoader);
+        hookGalleryGifWhere(lp.classLoader);
+        hookGallerySql(lp.classLoader);
+        hookGalleryMediaQueries(lp.classLoader);
 
         // 目标类可能早就加载过了，再主动找一次（不触发静态初始化）
         ensureTargets(lp.classLoader);
@@ -664,6 +668,176 @@ public class MainHook implements IXposedHookLoadPackage {
      * 如果 src 是 gif，用系统 ImageDecoder 解成 AnimatedImageDrawable 直接塞进 ImageView，
      * 然后跳过原加载（原加载对 gif 只会失败或出静态图）。
      */
+    /**
+     * 相册侧：自选照片的选图集合用 mode & 0x400 开关一段
+     * "(media_type != 3 AND mime_type != 'image/gif')" 的 where 条件，把 GIF 排除了。
+     * 这里把返回的 where 串里的这段去掉，让 GIF 正常出现在选择列表里。
+     */
+    /** 诊断：把相册里查 local_media 的 SQL 打出来，直接看是谁把 GIF 过滤了。 */
+    private void hookGallerySql(ClassLoader cl) {
+        try {
+            Class<?> db = Class.forName("android.database.sqlite.SQLiteDatabase", false, cl);
+            XC_MethodHook cb = new XC_MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam p) {
+                    try {
+                        String sql = null;
+                        for (Object a : p.args) {
+                            if (a instanceof String) { sql = (String) a; break; }
+                        }
+                        if (sql == null) return;
+                        // 直接把“排除 gif”的条件从 SQL 里去掉，不管它是哪个类拼的
+                        // 相册用 mime 白名单查图：mime_type IN ("image/jpeg",...)，GIF 不在里面
+                        if (sql != null && !sql.toLowerCase().contains("image/gif")) {
+                            String fixed = sql.replaceFirst(
+                                    "(?i)(mime_type\\s+IN\\s*\\(\\s*)([\"'])", "$1$2image/gif$2,");
+                            if (!fixed.equals(sql)) {
+                                for (int i = 0; i < p.args.length; i++) {
+                                    if (p.args[i] instanceof String && p.args[i].equals(sql)) {
+                                        p.args[i] = fixed;
+                                        log("sql 白名单加入 image/gif");
+                                        sql = fixed;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                        if (sql.contains("image/gif") && (sql.contains("!=") || sql.contains("<>"))) {
+                            String fixed = sql.replaceAll("\\s*(AND|and)\\s+mime_type\\s*(!=|<>)\\s*'image/gif'", "");
+                            if (!fixed.equals(sql)) {
+                                for (int i = 0; i < p.args.length; i++) {
+                                    if (p.args[i] instanceof String && p.args[i].equals(sql)) {
+                                        p.args[i] = fixed;
+                                        log("gallery sql 去掉 gif 排除");
+                                        sql = fixed;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                        if (!sql.contains("local_media") && !sql.contains("widget_display_list")) return;
+                        synchronized (seenSql) {
+                            if (seenSql.size() >= 6) return;
+                            String key = sql.length() > 200 ? sql.substring(0, 200) : sql;
+                            if (!seenSql.add(key)) return;
+                        }
+                        log("gallery sql: " + sql);
+                    } catch (Throwable ignored) {
+                    }
+                }
+            };
+            XposedBridge.hookAllMethods(db, "rawQuery", cb);
+            XposedBridge.hookAllMethods(db, "query", cb);
+            XposedBridge.hookAllMethods(db, "rawQueryWithFactory", cb);
+            XposedBridge.hookAllMethods(db, "queryWithFactory", cb);
+            log("gallery sql hook ok");
+        } catch (Throwable t) {
+            log("gallery sql hook failed: " + t);
+        }
+    }
+
+    private static final java.util.Set<String> seenSql = new java.util.HashSet<String>();
+
+    /** 诊断 2：AndroidX/Room 的 SupportSQLiteDatabase、ContentResolver、SQLiteQueryBuilder 三处一起抓。 */
+    private void hookGalleryMediaQueries(ClassLoader cl) {
+        XC_MethodHook cb = new XC_MethodHook() {
+            @Override
+            protected void beforeHookedMethod(MethodHookParam p) {
+                try {
+                    StringBuilder sb = new StringBuilder();
+                    for (Object a : p.args) {
+                        if (a instanceof String) sb.append((String) a).append(" | ");
+                        else if (a instanceof android.net.Uri) sb.append(a.toString()).append(" | ");
+                    }
+                    String line = sb.toString();
+                    if (line.isEmpty()) return;
+                    String low = line.toLowerCase();
+                    if (!low.contains("media") && !low.contains("gallery") && !low.contains("image")) return;
+                    synchronized (seenSql2) {
+                        if (seenSql2.size() >= 8) return;
+                        String key = line.length() > 240 ? line.substring(0, 240) : line;
+                        if (!seenSql2.add(key)) return;
+                    }
+                    log("media query: " + (line.length() > 260 ? line.substring(0, 260) : line));
+                    // 如果 selection 里带“排除 gif”，就地改写掉
+                    if (p.args != null) {
+                        for (int i = 0; i < p.args.length; i++) {
+                            if (!(p.args[i] instanceof String)) continue;
+                            String sel = (String) p.args[i];
+                            if (sel == null || !sel.contains("image/gif")) continue;
+                            String fixed = sel.replaceAll(
+                                    "(?i)\\s*(and|or)?\\s*(local_media\\.)?mime_type\\s*(!=|<>)\\s*'image/gif'", " AND 1=1");
+                            if (!fixed.equals(sel)) {
+                                p.args[i] = fixed;
+                                log("selection 去掉 gif 排除");
+                            }
+                        }
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+        };
+        int n = 0;
+        String[] classes = {
+                "androidx.sqlite.db.framework.FrameworkSQLiteDatabase",
+                "android.database.sqlite.SQLiteQueryBuilder",
+        };
+        for (String cn : classes) {
+            try {
+                Class<?> c = Class.forName(cn, false, cl);
+                XposedBridge.hookAllMethods(c, "query", cb);
+                XposedBridge.hookAllMethods(c, "buildQueryString", cb);
+                n++;
+            } catch (Throwable ignored) {
+            }
+        }
+        try {
+            XposedBridge.hookAllMethods(android.content.ContentResolver.class, "query", cb);
+            n++;
+        } catch (Throwable ignored) {
+        }
+        log("media query hooks x" + n);
+    }
+
+    private static final java.util.Set<String> seenSql2 = new java.util.HashSet<String>();
+
+    private void hookGalleryGifWhere(ClassLoader cl) {
+        String[] classes = {
+                "com.oplus.gallery.business_lib.model.data.base.set.w$a",
+                "com.oplus.gallery.business_lib.model.data.base.set.b$a",
+                "com.oplus.gallery.business_lib.model.data.base.set.l$a",
+                "com.oplus.gallery.business_lib.model.data.base.set.v",
+        };
+        int n = 0;
+        for (String cn : classes) {
+            try {
+                Class<?> c = Class.forName(cn, false, cl);
+                for (Method m : c.getDeclaredMethods()) {
+                    if (m.getReturnType() != String.class) continue;
+                    String mn = m.getName();
+                    if (!"getWhere".equals(mn) && !"X0".equals(mn)) continue;
+                    XposedBridge.hookMethod(m, new XC_MethodHook() {
+                        @Override
+                        protected void afterHookedMethod(MethodHookParam p) {
+                            Object r = p.getResult();
+                            if (!(r instanceof String)) return;
+                            String q = (String) r;
+                            if (!q.contains("image/gif")) return;
+                            String out = q.replaceAll("\\s*(AND|OR)\\s+mime_type\\s*!=\\s*'image/gif'", "");
+                            if (!out.equals(q)) {
+                                p.setResult(out);
+                                log("gallery where 放行 GIF");
+                            }
+                        }
+                    });
+                    n++;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        if (n > 0) log("gallery gif where hooked x" + n);
+    }
+
     private void hookGif(ClassLoader cl) {
         try {
             Class<?> ie = Class.forName("com.oplus.smartengine.entity.ImageEntity", false, cl);

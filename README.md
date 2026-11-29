@@ -113,6 +113,20 @@ bash test/run-test.sh      # 7 条 hook 规则单测（纯 JVM 假 Xposed，不�
 
 实况照片（Motion Photo = JPEG + MP4）还需要额外的视频播放层，工作量更大，暂列后续。
 
+## 已知限制（GIF / 实况照片）
+
+两项都做过完整定位，结论是 hook 层做不到，不是没查：
+
+- **GIF 选不到**：相册索引里确实有 `image/gif`（2 条），但选图网格的查询白名单是
+  `mime_type IN ("image/jpeg","image/heic","image/x-adobe-dng")`；该查询经
+  `content://com.coloros.gallery.dataprovider.provider` 下发，这个 authority 不在相册清单、
+  `dumpsys activity providers` 也查不到，模块拦不到它的 SQL。要么改相册 APK，要么等官方支持。
+- **实况照片不能播放**：`local_media` 没有 motion/live 字段，相册不把"实况"当属性；卡片是
+  launcher 原生 View，播放要自建视频层（解析 JPEG 尾部 MP4 + 播放器）。
+
+GIF 的渲染链（`ImageEntity#setImageSrcInterval` → `ImageDecoder` → `AnimatedImageDrawable`）
+代码仍然在，只是没有输入能走到它。
+
 ## 已知副作用
 
 - 当同类卡片已满 5 张时，个别界面/埋点若用同一计数展示「已添加 X」，会显示 0；

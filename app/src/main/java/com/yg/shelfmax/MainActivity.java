@@ -162,7 +162,7 @@ public class MainActivity extends Activity {
     /** force-stop 速览和桌面，让 LSPosed 重新注入模块。需要 root（su）。 */
     private void restartScope() {
         Toast.makeText(this, R.string.restart_doing, Toast.LENGTH_SHORT).show();
-        final String[] pkgs = {"com.coloros.assistantscreen", "com.android.launcher"};
+        final String[] pkgs = {"com.coloros.assistantscreen", "com.android.launcher", "com.coloros.gallery3d"};
         new Thread(new Runnable() {
             @Override
             public void run() {

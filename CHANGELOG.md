@@ -1,5 +1,19 @@
 # 更新记录
 
+## 4.9（收尾版）
+定位结论（未解决，如实记录）：
+- GIF：GIF 已被相册索引（`local_media` 里 `image/gif` 2 条），但选图网格用
+  `mime_type IN ("image/jpeg","image/heic","image/x-adobe-dng")` 白名单查询，GIF 不在其中；
+  该查询走 `content://com.coloros.gallery.dataprovider.provider`，该 authority 不在相册清单、
+  `dumpsys activity providers` 里也查不到，模块在所有已知 SQL 入口（SQLiteDatabase / *WithFactory /
+  SQLiteQueryBuilder / ContentResolver）都拦不到它 ⇒ hook 层无解，只能改相册 APK。
+- 实况照片：相册索引 `local_media` 没有 motion/live 相关字段，"实况"不是一等属性；
+  且卡片是 launcher 原生 View / provider 视图，播放需要自建视频层（解析 JPEG 尾部 MP4 + 播放器），
+  工作量 ≥ 改 APK。
+- 已就绪但无输入的代码：`ImageEntity#setImageSrcInterval` + `ImageDecoder → AnimatedImageDrawable`
+  GIF 渲染链保留在 4.0+ 的代码里，若将来输入打通即可生效。
+
+
 ## 4.0
 - GIF 支持：hook `com.oplus.smartengine.entity.ImageEntity#setImageSrcInterval(ImageView, src)`，
   src 为 gif 时用系统 `ImageDecoder` 解出 `AnimatedImageDrawable` 直接塞进 ImageView 并跳过原 Coil 加载
