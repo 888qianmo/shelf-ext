@@ -1,5 +1,16 @@
 # 更新记录
 
+## 3.6
+- 透明度最终方案：界面获得焦点时遍历 View 树，命中
+  `launcher3.card.*`（桌面原生卡片）/ `LauncherAppWidgetHostView` / `WrapWidgetViewContainer` /
+  `cardcontainer.*` / `AssistantScreenCard*`
+- 修掉 3.4 误伤：`WidgetContainer` 宽匹配会命中 `ShortcutAndWidgetContainer`（桌面/停靠栏图标容器），已移除
+- 诊断日志：`alpha target:` / `workspace item:`（可看清桌面每个格子的 View 类）
+
+## 3.5
+- 收窄类名匹配，修复 Dock、文件夹、图标被一起透明的问题
+
+
 ## 3.4
 - 透明度改为「界面获得焦点时遍历 View 树」统一设置：
   命中已知卡片类，或类名匹配 `launcher3.card.` / `WidgetHostView` / `WidgetContainer` / `cardcontainer` / `AssistantScreenCard`

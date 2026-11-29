@@ -612,7 +612,7 @@ public class MainHook implements IXposedHookLoadPackage {
     private static Class<?>[] SWEEP_CLASSES = new Class<?>[0];
 
     private static final java.util.regex.Pattern VIEW_NAME =
-            java.util.regex.Pattern.compile("(?i)(launcher3\\.card\\.|WidgetHostView|WidgetContainer|WidgetViewContainer|cardcontainer|AssistantScreenCard)");
+            java.util.regex.Pattern.compile("(?i)(launcher3\\.card\\.|LauncherAppWidgetHostView|WrapWidgetViewContainer|cardcontainer|AssistantScreenCard)");
 
     private static boolean isTargetView(android.view.View v) {
         for (Class<?> c : SWEEP_CLASSES) {
@@ -627,7 +627,25 @@ public class MainHook implements IXposedHookLoadPackage {
         int n = 0;
         if (isTargetView(v)) {
             applyAlphaForced(v);
+            String nm = v.getClass().getName();
+            if (seenSweep.size() < 20 && !seenSweep.contains(nm)) {
+                seenSweep.add(nm);
+                log("alpha target: " + nm);
+            }
             n++;
+        }
+        if ("com.android.launcher3.ShortcutAndWidgetContainer".equals(v.getClass().getName())
+                && v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g0 = (android.view.ViewGroup) v;
+            for (int i = 0; i < g0.getChildCount() && i < 40; i++) {
+                android.view.View ch = g0.getChildAt(i);
+                if (ch == null) continue;
+                String nm = ch.getClass().getName();
+                if (seenWorkspace.size() < 30 && !seenWorkspace.contains(nm)) {
+                    seenWorkspace.add(nm);
+                    log("workspace item: " + nm);
+                }
+            }
         }
         if (v instanceof android.view.ViewGroup) {
             android.view.ViewGroup g = (android.view.ViewGroup) v;
@@ -721,6 +739,8 @@ public class MainHook implements IXposedHookLoadPackage {
 
     private static volatile boolean alphaLogged = false;
     private static final java.util.Set<String> seenViews = new java.util.HashSet<String>();
+    private static final java.util.Set<String> seenSweep = new java.util.HashSet<String>();
+    private static final java.util.Set<String> seenWorkspace = new java.util.HashSet<String>();
 
     /** 小组件用：不受「仅速览页」开关影响。 */
     private static void applyAlphaForced(Object view) {
