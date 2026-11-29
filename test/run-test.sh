@@ -3,7 +3,7 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(dirname "$HERE")"
-TOOLS="$ROOT/tools"
+TOOLS=/root/workspace/tools
 rm -rf "$HERE/out"; mkdir -p "$HERE/out"
 javac --release 8 -nowarn -encoding UTF-8 -d "$HERE/out" \
   -cp "$TOOLS/android-stub.jar:$TOOLS/xposed-api.jar" \

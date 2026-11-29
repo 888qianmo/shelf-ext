@@ -44,6 +44,8 @@ public class MainHook implements IXposedHookLoadPackage {
     private static final String TOAST_MAPPER = "pp.u";      // CardEffect.PopupEffect
     /** 卡片市场的「添加到速览」管理器，上限判断就调它的 getSingleCardNum(type)。 */
     private static final String LAUNCHER_MGR = "hr.c";      // AddLauncherCardManager
+    /** 卡片根 View 的类型：mp.r（extends FrameLayout），alpha 从这里注入。 */
+    private static final String CARD_VIEW = "mp.r";
     /** 特殊卡片类型的单独上限判定用的魔法类型号。 */
     private static final int MAGIC_TYPE = 0xD3ECF26;
 
@@ -55,6 +57,8 @@ public class MainHook implements IXposedHookLoadPackage {
             "com.coloros.smartsidebar",
             "com.oplus.shelf",
             "com.oppo.assistantscreen",
+            "com.android.launcher",   // 速览页在桌面进程里渲染卡片
+            "com.oplus.ohome",
     };
     private static final Pattern CLASS_KEY =
             Pattern.compile("(?i).*(card|shelf|album|photo|widget|glance|picker|gallery).*");
@@ -92,6 +96,7 @@ public class MainHook implements IXposedHookLoadPackage {
 
         hookIntegerResources();
         hookClassLoader();
+        hookCardAlpha(lp.classLoader);
 
         // 目标类可能早就加载过了，再主动找一次（不触发静态初始化）
         ensureTargets(lp.classLoader);
@@ -454,6 +459,63 @@ public class MainHook implements IXposedHookLoadPackage {
             return sb.toString();
         } catch (Throwable t) {
             return "?";
+        }
+    }
+
+    /**
+     * 卡片透明度：
+     *   mp.r#s(Context):View 返回的就是卡片根 View（return-object p0），每次取用时设 alpha；
+     *   再挂一个 mp.r#P 绑定回调，重新绑定时也补一次，避免卡片复用时被应用重置。
+     * alpha=100 时不动，交给应用自己的进场动画。
+     */
+    private void hookCardAlpha(ClassLoader cl) {
+        try {
+            Class<?> card = Class.forName(CARD_VIEW, false, cl);
+            int n = 0;
+            for (Method m : card.getDeclaredMethods()) {
+                String name = m.getName();
+                Class<?>[] ps = m.getParameterTypes();
+                if ("s".equals(name) && ps.length == 1 && m.getReturnType() == android.view.View.class) {
+                    XposedBridge.hookMethod(m, new XC_MethodHook() {
+                        @Override
+                        protected void afterHookedMethod(MethodHookParam p) {
+                            applyAlpha(p.getResult());
+                        }
+                    });
+                    n++;
+                } else if ("P".equals(name) && ps.length == 2 && m.getReturnType() == void.class) {
+                    XposedBridge.hookMethod(m, new XC_MethodHook() {
+                        @Override
+                        protected void afterHookedMethod(MethodHookParam p) {
+                            applyAlpha(p.thisObject);
+                        }
+                    });
+                    n++;
+                }
+            }
+            log("card alpha hooked (" + CARD_VIEW + ") x" + n);
+        } catch (Throwable t) {
+            log("card alpha hook failed: " + t);
+        }
+    }
+
+    private static volatile boolean alphaLogged = false;
+
+    private static void applyAlpha(Object view) {
+        if (!(view instanceof android.view.View)) return;
+        try {
+            int a = RemoteConfig.alpha();
+            if (a >= 100) return;
+            android.view.View v = (android.view.View) view;
+            float target = a / 100f;
+            if (Math.abs(v.getAlpha() - target) > 0.01f) {
+                v.setAlpha(target);
+                if (!alphaLogged) {
+                    alphaLogged = true;
+                    log("卡片透明度 -> " + a + "% (" + v.getClass().getName() + ")");
+                }
+            }
+        } catch (Throwable ignored) {
         }
     }
 

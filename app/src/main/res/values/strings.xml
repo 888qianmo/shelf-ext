@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">速览卡片解锁</string>
-    <string name="hero_sub">解除「自选照片」同类卡片数量上限</string>
+    <string name="app_name">速览拓展</string>
+    <string name="hero_sub">卡片数量解锁 · 透明度 · GIF / 实况照片</string>
     <string name="chip_default">适配速览 17.0.54</string>
     <string name="status_title">运行状态</string>
     <string name="status_ok">已安装 · 作用域生效后自动接管</string>
@@ -23,4 +23,10 @@
     <string name="no_lsposed">没找到 LSPosed 管理器</string>
     <string name="about_text">ShelfMax 系列 · 速览卡片解锁\n\n速览默认把同一种卡片限制在 5 张（部分类型 1 张），添加第 6 张时会提示「相同卡片添加数量达到最大值」。\n\n本模块在速览进程里把「该类卡片现有数量」的判定结果改成 0，让比较通过，随后照常走原有的入库流程——不伪造成功返回值，也不改动卡片数据。\n\n混淆名与速览 17.0.54 绑定（hr.c / Nv.O / pp.u）。速览升级后若失效，看日志里的 selfcheck 一行即可判断。\n\n已知副作用：当同类卡片已满 5 张时，个别界面/埋点若用同一计数展示「已添加 X」，会显示 0。\n\n卡片不是越多越好，建议控制在 20–30 张内，否则速览首屏与云同步会变慢。\n\n日志：adb logcat -s Xposed:ShelfMax</string>
     <string name="cmd_copy">adb logcat -s Xposed:ShelfMax</string>
+
+    <string name="custom_title">自定义</string>
+    <string name="alpha_label">卡片透明度</string>
+    <string name="custom_hint">改完最后一项后重启速览生效；透明度对卡片内所有内容统一生效。</string>
+    <string name="alpha_fmt">%1$d%%</string>
+    <string name="gif_pending">GIF / 实况照片：选择界面与卡片配置都在「相册」App 里，需要在相册侧做适配，正在开发。</string>
 </resources>

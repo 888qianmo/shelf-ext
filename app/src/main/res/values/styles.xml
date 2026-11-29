@@ -5,6 +5,7 @@
         <item name="android:statusBarColor">@color/page_bg</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:navigationBarColor">@color/page_bg</item>
+        <item name="android:colorAccent">@color/brand</item>
     </style>
     <style name="RowLabel">
         <item name="android:layout_width">0dp</item>

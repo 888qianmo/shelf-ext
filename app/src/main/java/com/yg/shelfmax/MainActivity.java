@@ -9,6 +9,8 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
+import android.widget.SeekBar;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -32,6 +34,32 @@ public class MainActivity extends Activity {
                     : getString(R.string.chip_default));
         }
 
+        final Settings st = Settings.load(this);
+        SeekBar seek = (SeekBar) findViewById(R.id.alphaSeek);
+        final TextView alphaValue = (TextView) findViewById(R.id.alphaValue);
+
+        if (seek != null) {
+            seek.setProgress(st.alpha);
+            if (alphaValue != null) alphaValue.setText(getString(R.string.alpha_fmt, st.alpha));
+            seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override
+                public void onProgressChanged(SeekBar bar, int p, boolean fromUser) {
+                    if (alphaValue != null) alphaValue.setText(getString(R.string.alpha_fmt, p));
+                    if (fromUser) {
+                        st.alpha = p;
+                        st.save(MainActivity.this);
+                    }
+                }
+
+                @Override
+                public void onStartTrackingTouch(SeekBar bar) {
+                }
+
+                @Override
+                public void onStopTrackingTouch(SeekBar bar) {
+                }
+            });
+        }
         View copy = findViewById(R.id.btnCopy);
         if (copy != null) {
             copy.setOnClickListener(new View.OnClickListener() {

@@ -7,5 +7,7 @@
         <item>com.coloros.smartsidebar</item>
         <item>com.oplus.shelf</item>
         <item>com.oppo.assistantscreen</item>
+        <item>com.android.launcher</item>
+        <item>com.oplus.ohome</item>
     </string-array>
 </resources>

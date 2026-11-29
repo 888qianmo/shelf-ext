@@ -1,5 +1,12 @@
 # 更新记录
 
+## 2.0
+- 改名：速览卡片解锁 → **速览拓展**（Shelf Ext），包名与签名不变，覆盖升级
+- 新增**卡片透明度**：模块里 0–100% 滑块，hook `mp.r#s` / `mp.r#P` 给卡片根 View 设 alpha
+- 新增配置通道：模块 App 用 `SettingsProvider` 暴露 `alpha / gif / motion`，速览侧 5 秒缓存读取
+- 作用域新增 `com.android.launcher`、`com.oplus.ohome`（速览卡片由桌面进程渲染）
+- GIF / 实况照片：完成调研（选择器与卡片配置在「相册」App，Coil 缺 GIF 解码器），下个版本实现
+
 ## 1.4
 - 改名：ShelfMax → 速览卡片解锁（包名不变，覆盖升级不丢作用域）
 - 新图标：双照片卡 + 加号徽章，含自适应图标（5 档 mipmap + anydpi-v26）
