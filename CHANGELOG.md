@@ -1,5 +1,10 @@
 # 更新记录
 
+## 2.4
+- 透明度扩展到**桌面小组件**：hook `AppWidgetHostView#setAppWidget`，按 provider 包名
+  （`com.coloros.gallery3d` 等）给宿主 View 设 alpha —— 也就是桌面上的「自选照片」小部件
+- 速览页内的卡片透明度保留
+
 ## 2.3
 - 透明度换注入点：卡片类构造器 + `ViewGroup#onViewAdded`（只认 `cardcontainer.*` / `card.ui.*`）
   —— 原来 hook 的 `u(Context)` 在真机上从未被调用过

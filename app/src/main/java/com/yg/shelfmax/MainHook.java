@@ -495,7 +495,27 @@ public class MainHook implements IXposedHookLoadPackage {
                     }
                 }
             });
-            log("card attach hooked (ViewGroup.onViewAdded)");
+            // 桌面小组件：AppWidgetHostView 就是容器，把 alpha 设在它身上
+            XposedBridge.hookAllMethods(android.appwidget.AppWidgetHostView.class, "setAppWidget",
+                new XC_MethodHook() {
+                    @Override
+                    protected void afterHookedMethod(MethodHookParam p) {
+                        try {
+                            Object info = (p.args != null && p.args.length > 1) ? p.args[1] : null;
+                            if (info == null) return;
+                            Object cn = info.getClass().getField("provider").get(info);
+                            String pkg = (String) cn.getClass().getField("packageName").get(cn);
+                            log("widget host: " + pkg);
+                            if ("com.coloros.gallery3d".equals(pkg)
+                                    || "com.android.launcher".equals(pkg)
+                                    || "com.oplus.assistantscreen".equals(pkg)) {
+                                applyAlpha(p.thisObject);
+                            }
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                });
+            log("card attach hooked (ViewGroup.onViewAdded + AppWidgetHostView)");
         } catch (Throwable t) {
             log("card attach hook failed: " + t);
         }
