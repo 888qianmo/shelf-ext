@@ -1,5 +1,8 @@
 # 更新记录
 
+## 2.5
+- 「重启速览 / 桌面」去掉二次确认，点一下直接执行
+
 ## 2.4
 - 透明度扩展到**桌面小组件**：hook `AppWidgetHostView#setAppWidget`，按 provider 包名
   （`com.coloros.gallery3d` 等）给宿主 View 设 alpha —— 也就是桌面上的「自选照片」小部件

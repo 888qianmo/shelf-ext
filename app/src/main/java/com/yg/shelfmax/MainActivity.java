@@ -66,24 +66,15 @@ public class MainActivity extends Activity {
 
         View restart = findViewById(R.id.btnRestart);
         if (restart != null) {
+            // 直接重启，不再二次确认
             restart.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    new AlertDialog.Builder(MainActivity.this)
-                            .setTitle(R.string.restart_title)
-                            .setMessage(R.string.restart_msg)
-                            .setNegativeButton(android.R.string.cancel, null)
-                            .setPositiveButton(R.string.restart_ok, new DialogInterface.OnClickListener() {
-                                @Override
-                                public void onClick(DialogInterface d, int w) {
-                                    d.dismiss();
-                                    restartScope();
-                                }
-                            })
-                            .show();
+                    restartScope();
                 }
             });
         }
+
         View copy = findViewById(R.id.btnCopy);
         if (copy != null) {
             copy.setOnClickListener(new View.OnClickListener() {
