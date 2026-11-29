@@ -104,6 +104,7 @@ public class MainHook implements IXposedHookLoadPackage {
         hookWidgetViews(lp.classLoader);
         hookDesktopCards(lp.classLoader);
         hookSweep(lp.classLoader);
+        hookGif(lp.classLoader);
 
         // 目标类可能早就加载过了，再主动找一次（不触发静态初始化）
         ensureTargets(lp.classLoader);
@@ -655,6 +656,88 @@ public class MainHook implements IXposedHookLoadPackage {
             }
         }
         return n;
+    }
+
+    /**
+     * GIF：速览用 Coil 加载卡片图，但这个 Coil 没打包 GIF 解码器，只出首帧。
+     * 在 ImageEntity#setImageSrcInterval(ImageView, src) 之前拦一把：
+     * 如果 src 是 gif，用系统 ImageDecoder 解成 AnimatedImageDrawable 直接塞进 ImageView，
+     * 然后跳过原加载（原加载对 gif 只会失败或出静态图）。
+     */
+    private void hookGif(ClassLoader cl) {
+        try {
+            Class<?> ie = Class.forName("com.oplus.smartengine.entity.ImageEntity", false, cl);
+            int n = 0;
+            for (Method m : ie.getDeclaredMethods()) {
+                if (!"setImageSrcInterval".equals(m.getName())) continue;
+                Class<?>[] ps = m.getParameterTypes();
+                if (ps.length != 2 || ps[0] != android.widget.ImageView.class) continue;
+                XposedBridge.hookMethod(m, new XC_MethodHook() {
+                    @Override
+                    protected void beforeHookedMethod(MethodHookParam p) {
+                        try {
+                            if (!RemoteConfig.gif()) return;
+                            Object src = (p.args != null && p.args.length > 1) ? p.args[1] : null;
+                            if (src == null) return;
+                            String s = String.valueOf(src);
+                            if (!isGif(s, ((android.widget.ImageView) p.args[0]).getContext())) return;
+                            android.widget.ImageView iv = (android.widget.ImageView) p.args[0];
+                            android.graphics.drawable.Drawable d = decodeAnimated(iv.getContext(), s);
+                            if (d == null) return;
+                            iv.setImageDrawable(d);
+                            p.setResult(null);
+                            log("GIF -> AnimatedImageDrawable: " + s);
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                });
+                n++;
+            }
+            if (n > 0) log("gif hook ok x" + n);
+        } catch (Throwable t) {
+            log("gif hook failed: " + t);
+        }
+    }
+
+    private static boolean isGif(String s, android.content.Context ctx) {
+        String low = s.toLowerCase();
+        if (low.endsWith(".gif")) return true;
+        if (!low.startsWith("content://")) return false;
+        try {
+            String type = ctx.getContentResolver().getType(android.net.Uri.parse(s));
+            return "image/gif".equalsIgnoreCase(type);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** 用平台 ImageDecoder（API 28+）解动图；走反射以兼容编译期 stub。 */
+    private static android.graphics.drawable.Drawable decodeAnimated(android.content.Context ctx, String s) {
+        try {
+            Class<?> dec = Class.forName("android.graphics.ImageDecoder");
+            Class<?> srcCls = Class.forName("android.graphics.ImageDecoder$Source");
+            Object source;
+            android.net.Uri uri = android.net.Uri.parse(s);
+            if ("content".equals(uri.getScheme()) || "file".equals(uri.getScheme())) {
+                Method create = dec.getMethod("createSource", android.content.ContentResolver.class, android.net.Uri.class);
+                source = create.invoke(null, ctx.getContentResolver(), uri);
+            } else {
+                Method create = dec.getMethod("createSource", java.io.File.class);
+                source = create.invoke(null, new java.io.File(s));
+            }
+            Method decode = dec.getMethod("decodeDrawable", srcCls);
+            Object d = decode.invoke(null, source);
+            if (!(d instanceof android.graphics.drawable.Drawable)) return null;
+            android.graphics.drawable.Drawable drawable = (android.graphics.drawable.Drawable) d;
+            try {
+                Class<?> anim = Class.forName("android.graphics.drawable.AnimatedImageDrawable");
+                if (anim.isInstance(drawable)) anim.getMethod("start").invoke(drawable);
+            } catch (Throwable ignored) {
+            }
+            return drawable;
+        } catch (Throwable t) {
+            return null;
+        }
     }
 
     private void hookDesktopCards(ClassLoader cl) {

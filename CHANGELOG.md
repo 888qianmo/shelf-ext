@@ -1,5 +1,12 @@
 # 更新记录
 
+## 4.0
+- GIF 支持：hook `com.oplus.smartengine.entity.ImageEntity#setImageSrcInterval(ImageView, src)`，
+  src 为 gif 时用系统 `ImageDecoder` 解出 `AnimatedImageDrawable` 直接塞进 ImageView 并跳过原 Coil 加载
+  （该版本 Coil 2.x 未打包 GIF 解码器，所以原先只出首帧）
+- 开关沿用「GIF / 实况」配置位（gif=true 生效）
+
+
 ## 3.6
 - 透明度最终方案：界面获得焦点时遍历 View 树，命中
   `launcher3.card.*`（桌面原生卡片）/ `LauncherAppWidgetHostView` / `WrapWidgetViewContainer` /

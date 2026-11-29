@@ -7,7 +7,7 @@ TOOLS=/root/workspace/tools
 SRC="$ROOT/app/src/main"
 OUT="$ROOT/build"
 FW=/usr/share/android-framework-res/framework-res.apk
-APK_NAME="ShelfMax-3.6.apk"
+APK_NAME="ShelfMax-4.0.apk"
 PATH=/usr/lib/android-sdk/build-tools/debian:$PATH
 export PATH
 
@@ -24,7 +24,7 @@ aapt2 link -o "$OUT/base.apk" \
   -A "$SRC/assets" \
   --java "$OUT/gen" \
   --min-sdk-version 29 --target-sdk-version 29 \
-  --version-code 22 --version-name 3.6 \
+  --version-code 23 --version-name 4.0 \
   "$OUT/res.zip"
 
 echo "== 3/6 javac"
