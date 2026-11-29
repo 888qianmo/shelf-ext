@@ -552,6 +552,8 @@ public class MainHook implements IXposedHookLoadPackage {
         }
     }
 
+    private static Class<?>[] WIDGET_CLASSES = new Class<?>[0];
+
     /** 桌面小组件宿主（launcher 自己的子类），创建/刷新时设 alpha。 */
     private void hookWidgetViews(ClassLoader cl) {
         String[] names = {
@@ -567,6 +569,22 @@ public class MainHook implements IXposedHookLoadPackage {
                         applyAlphaForced(p.thisObject);
                     }
                 });
+                for (Method m : c.getDeclaredMethods()) {
+                    if (!"animateWdigetAlpha".equals(m.getName())) continue;
+                    Class<?>[] ps = m.getParameterTypes();
+                    if (ps.length != 1 || ps[0] != float.class) continue;
+                    XposedBridge.hookMethod(m, new XC_MethodHook() {
+                        @Override
+                        protected void beforeHookedMethod(MethodHookParam p) {
+                            int a = RemoteConfig.alpha();
+                            if (a >= 100) return;
+                            if (p.args != null && p.args.length > 0) {
+                                p.args[0] = Float.valueOf(a / 100f);
+                            }
+                        }
+                    });
+                    log("widget animateWdigetAlpha hooked " + n);
+                }
                 log("widget view hooked " + n);
             } catch (Throwable ignored) {
             }

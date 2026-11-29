@@ -1,5 +1,12 @@
 # 更新记录
 
+## 3.1
+- 撤销 3.0 里对 `View#setAlpha` 的全局拦截（桌面小组件在多次强停后消失，虽未证实是该 hook 导致，但风险太高）
+- 改为只改 `CustomLauncherAppWidgetHostView#animateWdigetAlpha(float)` 的动画目标值
+
+## 3.0
+- 尝试拦截 `View#setAlpha` 覆盖桌面 inflate 动画（已撤销）
+
 ## 2.9
 - 桌面小组件透明度：改为 hook launcher 自己的宿主子类
   `com.android.launcher3.widget.CustomLauncherAppWidgetHostView` / `LauncherAppWidgetHostView` 的构造器
