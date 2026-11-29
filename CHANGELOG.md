@@ -1,5 +1,14 @@
 # 更新记录
 
+## 3.4
+- 透明度改为「界面获得焦点时遍历 View 树」统一设置：
+  命中已知卡片类，或类名匹配 `launcher3.card.` / `WidgetHostView` / `WidgetContainer` / `cardcontainer` / `AssistantScreenCard`
+- 覆盖桌面自选照片小组件、卡片中心里的各类卡片
+
+## 3.3
+- 新增 View 树遍历（sweep）机制
+
+
 ## 3.2
 - 桌面卡片是**原生**实现（`com.android.launcher3.card.LauncherCardView`，194 个子类），不是 AppWidget：
   新增 hook 该基类构造器 → 所有桌面卡片实例创建时设 alpha

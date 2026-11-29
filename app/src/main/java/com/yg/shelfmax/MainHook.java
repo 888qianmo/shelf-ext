@@ -103,6 +103,7 @@ public class MainHook implements IXposedHookLoadPackage {
         hookCardAttach();
         hookWidgetViews(lp.classLoader);
         hookDesktopCards(lp.classLoader);
+        hookSweep(lp.classLoader);
 
         // 目标类可能早就加载过了，再主动找一次（不触发静态初始化）
         ensureTargets(lp.classLoader);
@@ -562,6 +563,82 @@ public class MainHook implements IXposedHookLoadPackage {
     private static Class<?>[] WIDGET_CLASSES = new Class<?>[0];
 
     /** 桌面小组件宿主（launcher 自己的子类），创建/刷新时设 alpha。 */
+    /** 界面拿到焦点时扫一遍 View 树，给所有"卡片/小组件"类设 alpha（覆盖创建时机各异的实现）。 */
+    private void hookSweep(ClassLoader cl) {
+        final String[] names = {
+                "com.android.launcher3.card.LauncherCardView",
+                "com.android.launcher3.WrapWidgetViewContainer",
+                "com.android.launcher3.widget.CustomLauncherAppWidgetHostView",
+                "com.android.launcher3.widget.NavigableAppWidgetHostView",
+                "com.android.launcher3.widget.LauncherAppWidgetHostView",
+                "com.oplus.card.ui.AssistantScreenCardListView",
+                "com.oplus.assistantscreen.cardcontainer.ui.y",
+                "com.oplus.assistantscreen.cardcontainer.ui.i0",
+                "com.oplus.assistantscreen.cardcontainer.ui.CardStoreCardView",
+        };
+        final java.util.ArrayList<Class<?>> list = new java.util.ArrayList<Class<?>>();
+        for (String n : names) {
+            try {
+                list.add(Class.forName(n, false, cl));
+            } catch (Throwable ignored) {
+            }
+        }
+        if (list.isEmpty()) {
+            log("sweep skipped (no target classes)");
+            return;
+        }
+        SWEEP_CLASSES = list.toArray(new Class<?>[0]);
+
+        try {
+            XposedBridge.hookAllMethods(android.app.Activity.class, "onWindowFocusChanged",
+                new XC_MethodHook() {
+                    @Override
+                    protected void afterHookedMethod(MethodHookParam p) {
+                        try {
+                            android.app.Activity a = (android.app.Activity) p.thisObject;
+                            android.view.View root = a.getWindow() == null ? null : a.getWindow().getDecorView();
+                            int n = sweep(root, 0);
+                            if (n > 0) log("sweep applied " + n + " views in " + a.getClass().getSimpleName());
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                });
+            log("sweep hooked (" + SWEEP_CLASSES.length + " classes)");
+        } catch (Throwable t) {
+            log("sweep hook failed: " + t);
+        }
+    }
+
+    private static Class<?>[] SWEEP_CLASSES = new Class<?>[0];
+
+    private static final java.util.regex.Pattern VIEW_NAME =
+            java.util.regex.Pattern.compile("(?i)(launcher3\\.card\\.|WidgetHostView|WidgetContainer|WidgetViewContainer|cardcontainer|AssistantScreenCard)");
+
+    private static boolean isTargetView(android.view.View v) {
+        for (Class<?> c : SWEEP_CLASSES) {
+            if (c.isInstance(v)) return true;
+        }
+        // 已知类没覆盖到的实现，按类名兜一层
+        return VIEW_NAME.matcher(v.getClass().getName()).find();
+    }
+
+    private static int sweep(android.view.View v, int depth) {
+        if (v == null || depth > 25) return 0;
+        int n = 0;
+        if (isTargetView(v)) {
+            applyAlphaForced(v);
+            n++;
+        }
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            int c = g.getChildCount();
+            for (int i = 0; i < c && i < 200; i++) {
+                n += sweep(g.getChildAt(i), depth + 1);
+            }
+        }
+        return n;
+    }
+
     private void hookDesktopCards(ClassLoader cl) {
         try {
             Class<?> base = Class.forName("com.android.launcher3.card.LauncherCardView", false, cl);
