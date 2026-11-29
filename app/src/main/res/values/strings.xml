@@ -29,4 +29,11 @@
     <string name="custom_hint">改完最后一项后重启速览生效；透明度对卡片内所有内容统一生效。</string>
     <string name="alpha_fmt">%1$d%%</string>
     <string name="gif_pending">GIF / 实况照片：选择界面与卡片配置都在「相册」App 里，需要在相册侧做适配，正在开发。</string>
+    <string name="btn_restart">重启速览 / 桌面</string>
+    <string name="restart_title">重启作用域进程</string>
+    <string name="restart_msg">会 force-stop「速览」和「桌面」，让模块立即重新注入。\n桌面会闪一下并重新加载，正在编辑的内容可能丢失。要继续吗？</string>
+    <string name="restart_ok">重启</string>
+    <string name="restart_doing">正在重启…</string>
+    <string name="restart_done">已重启：速览 / 桌面</string>
+    <string name="restart_fail">重启失败，可能没有授予 root</string>
 </resources>

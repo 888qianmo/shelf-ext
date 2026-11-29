@@ -100,6 +100,7 @@ public class MainHook implements IXposedHookLoadPackage {
 
         hookClassLoader();
         hookCardAlpha(lp.classLoader);
+        hookCardAttach();
 
         // 目标类可能早就加载过了，再主动找一次（不触发静态初始化）
         ensureTargets(lp.classLoader);
@@ -471,6 +472,35 @@ public class MainHook implements IXposedHookLoadPackage {
      *   再挂一个 mp.r#P 绑定回调，重新绑定时也补一次，避免卡片复用时被应用重置。
      * alpha=100 时不动，交给应用自己的进场动画。
      */
+    /**
+     * 卡片被 add 进容器/列表时设一次 alpha。
+     * 只认卡片自家包（com.oplus.assistantscreen.cardcontainer.*）或速览容器作为父级。
+     */
+    private void hookCardAttach() {
+        try {
+            XposedBridge.hookAllMethods(android.view.ViewGroup.class, "onViewAdded", new XC_MethodHook() {
+                @Override
+                protected void afterHookedMethod(MethodHookParam p) {
+                    try {
+                        Object child = (p.args != null && p.args.length > 0) ? p.args[0] : null;
+                        if (!(child instanceof android.view.View)) return;
+                        Object parent = p.thisObject;
+                        String cn = child.getClass().getName();
+                        String pn = parent == null ? "" : parent.getClass().getName();
+                        boolean card = cn.startsWith("com.oplus.assistantscreen.cardcontainer")
+                                || cn.startsWith("com.oplus.card.ui")
+                                || pn.startsWith("com.oplus.card.ui");
+                        if (card) applyAlpha(child);
+                    } catch (Throwable ignored) {
+                    }
+                }
+            });
+            log("card attach hooked (ViewGroup.onViewAdded)");
+        } catch (Throwable t) {
+            log("card attach hook failed: " + t);
+        }
+    }
+
     private void hookCardAlpha(ClassLoader cl) {
         for (final String cn : CARD_VIEWS) {
             try {
@@ -487,6 +517,14 @@ public class MainHook implements IXposedHookLoadPackage {
                     });
                     log("card alpha hooked " + cn + "#u");
                 }
+                // 卡片实例本身一构造出来就设一次，比等 u() 被调用可靠
+                XposedBridge.hookAllConstructors(card, new XC_MethodHook() {
+                    @Override
+                    protected void afterHookedMethod(MethodHookParam p) {
+                        applyAlpha(p.thisObject);
+                    }
+                });
+                log("card alpha ctor hooked " + cn);
             } catch (Throwable ignored) {
             }
         }

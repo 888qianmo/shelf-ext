@@ -1,5 +1,14 @@
 # 更新记录
 
+## 2.3
+- 透明度换注入点：卡片类构造器 + `ViewGroup#onViewAdded`（只认 `cardcontainer.*` / `card.ui.*`）
+  —— 原来 hook 的 `u(Context)` 在真机上从未被调用过
+- 新增「重启速览 / 桌面」按钮：一键 force-stop 两个作用域进程，让模块立刻重新注入（需要 root 授权）
+
+## 2.2
+- 卡片透明度改为构造器注入
+- 说明页加入重启入口
+
 ## 2.1
 - 适配速览 **17.15.40**（170150040）：混淆名整体变化，重新定位
   - `hr.c` → `com.oplus.assistantscreen.drag.c`（计数 `b(int)`，加卡 `a(IIZ)`）

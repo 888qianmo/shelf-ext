@@ -1,6 +1,7 @@
 package com.yg.shelfmax;
 
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -8,6 +9,8 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.widget.SeekBar;
 import android.widget.Switch;
@@ -57,6 +60,27 @@ public class MainActivity extends Activity {
 
                 @Override
                 public void onStopTrackingTouch(SeekBar bar) {
+                }
+            });
+        }
+
+        View restart = findViewById(R.id.btnRestart);
+        if (restart != null) {
+            restart.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle(R.string.restart_title)
+                            .setMessage(R.string.restart_msg)
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .setPositiveButton(R.string.restart_ok, new DialogInterface.OnClickListener() {
+                                @Override
+                                public void onClick(DialogInterface d, int w) {
+                                    d.dismiss();
+                                    restartScope();
+                                }
+                            })
+                            .show();
                 }
             });
         }
@@ -118,5 +142,43 @@ public class MainActivity extends Activity {
                 }
             });
         }
+    }
+
+    /** force-stop 速览和桌面，让 LSPosed 重新注入模块。需要 root（su）。 */
+    private void restartScope() {
+        Toast.makeText(this, R.string.restart_doing, Toast.LENGTH_SHORT).show();
+        final String[] pkgs = {"com.coloros.assistantscreen", "com.android.launcher"};
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                boolean ok = true;
+                ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+                for (String p : pkgs) {
+                    boolean done = false;
+                    try {
+                        Process pr = Runtime.getRuntime().exec(new String[]{"su", "-c", "am force-stop " + p});
+                        done = pr.waitFor() == 0;
+                    } catch (Throwable ignored) {
+                    }
+                    if (!done && am != null) {
+                        try {
+                            am.killBackgroundProcesses(p);
+                            done = true;
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                    if (!done) ok = false;
+                }
+                final boolean success = ok;
+                new Handler(Looper.getMainLooper()).post(new Runnable() {
+                    @Override
+                    public void run() {
+                        Toast.makeText(MainActivity.this,
+                                success ? R.string.restart_done : R.string.restart_fail,
+                                Toast.LENGTH_SHORT).show();
+                    }
+                });
+            }
+        }).start();
     }
 }
