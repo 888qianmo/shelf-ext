@@ -1,5 +1,13 @@
 # 更新记录
 
+## 2.9
+- 桌面小组件透明度：改为 hook launcher 自己的宿主子类
+  `com.android.launcher3.widget.CustomLauncherAppWidgetHostView` / `LauncherAppWidgetHostView` 的构造器
+  （`AppWidgetHostView#setAppWidget` 与 `AppWidgetHost#createView` 在 ColorOS 桌面上都没被调用）
+
+## 2.8
+- 补 `AppWidgetHost#createView` 注入点
+
 ## 2.7
 - 修复说明页残留的「适配速览 17.0.54」文案（改为读取版本号 + 17.15.40）
 

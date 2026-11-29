@@ -101,6 +101,7 @@ public class MainHook implements IXposedHookLoadPackage {
         hookClassLoader();
         hookCardAlpha(lp.classLoader);
         hookCardAttach();
+        hookWidgetViews(lp.classLoader);
 
         // 目标类可能早就加载过了，再主动找一次（不触发静态初始化）
         ensureTargets(lp.classLoader);
@@ -487,6 +488,10 @@ public class MainHook implements IXposedHookLoadPackage {
                         Object parent = p.thisObject;
                         String cn = child.getClass().getName();
                         String pn = parent == null ? "" : parent.getClass().getName();
+                        if (parent instanceof android.appwidget.AppWidgetHostView) {
+                            applyAlphaForced(parent);
+                            return;
+                        }
                         boolean card = cn.startsWith("com.oplus.assistantscreen.cardcontainer")
                                 || cn.startsWith("com.oplus.card.ui")
                                 || pn.startsWith("com.oplus.card.ui");
@@ -515,9 +520,56 @@ public class MainHook implements IXposedHookLoadPackage {
                         }
                     }
                 });
-            log("card attach hooked (ViewGroup.onViewAdded + AppWidgetHostView)");
+            // AppWidgetHost#createView 是小组件宿主的工厂，比 setAppWidget 可靠
+            XposedBridge.hookAllMethods(android.appwidget.AppWidgetHost.class, "createView",
+                new XC_MethodHook() {
+                    @Override
+                    protected void afterHookedMethod(MethodHookParam p) {
+                        try {
+                            Object view = p.getResult();
+                            if (!(view instanceof android.view.View)) return;
+                            String pkg = "";
+                            if (p.args != null && p.args.length > 2 && p.args[2] != null) {
+                                Object info = p.args[2];
+                                Object cn2 = info.getClass().getField("provider").get(info);
+                                pkg = (String) cn2.getClass().getField("packageName").get(cn2);
+                            }
+                            boolean whitelisted = "com.coloros.gallery3d".equals(pkg)
+                                    || "com.android.launcher".equals(pkg)
+                                    || "com.oplus.assistantscreen".equals(pkg)
+                                    || "com.oplus.ohome".equals(pkg);
+                            log("widget createView: " + pkg);
+                            if (whitelisted || RemoteConfig.allWidgets()) {
+                                applyAlphaForced(view);
+                            }
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                });
+            log("widget createView hooked");
         } catch (Throwable t) {
             log("card attach hook failed: " + t);
+        }
+    }
+
+    /** 桌面小组件宿主（launcher 自己的子类），创建/刷新时设 alpha。 */
+    private void hookWidgetViews(ClassLoader cl) {
+        String[] names = {
+                "com.android.launcher3.widget.CustomLauncherAppWidgetHostView",
+                "com.android.launcher3.widget.LauncherAppWidgetHostView",
+        };
+        for (final String n : names) {
+            try {
+                Class<?> c = Class.forName(n, false, cl);
+                XposedBridge.hookAllConstructors(c, new XC_MethodHook() {
+                    @Override
+                    protected void afterHookedMethod(MethodHookParam p) {
+                        applyAlphaForced(p.thisObject);
+                    }
+                });
+                log("widget view hooked " + n);
+            } catch (Throwable ignored) {
+            }
         }
     }
 
