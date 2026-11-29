@@ -22,7 +22,7 @@
 
 ## 环境
 
-- 速览 `17.0.54 (170000054)`，Android 16 / ColorOS（`compileSdk 36`）
+- 速览 `17.15.40 (170150040)`，Android 16 / ColorOS（`compileSdk 36`）
 - LSPosed（或兼容的 Xposed 框架），需 root
 - 只在 ColorOS 速览上验证过；其它 ROM 的同类功能不保证可用
 

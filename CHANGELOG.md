@@ -1,5 +1,15 @@
 # 更新记录
 
+## 2.1
+- 适配速览 **17.15.40**（170150040）：混淆名整体变化，重新定位
+  - `hr.c` → `com.oplus.assistantscreen.drag.c`（计数 `b(int)`，加卡 `a(IIZ)`）
+  - `Nv.O` → `com.oplus.card.display.domain.w`（`c(IIII,From,Integer,Bundle)`）
+  - `Nv.d.b` → `com.oplus.card.display.domain.b#c`
+  - 卡片根 View：`mp.r#s` → `cardcontainer.ui.{y,i0,CardStoreCardView}#u(Context)`
+- 修复误伤：通用规则只作用于 `com.oplus.* / com.coloros.* / com.heytap.*`，
+  不再 hook `android.widget.*`（之前把 TextView 全挂了，还改坏了桌面的 integer 资源）
+- 移除 `Resources.getInteger` 全局改写
+
 ## 2.0
 - 改名：速览卡片解锁 → **速览拓展**（Shelf Ext），包名与签名不变，覆盖升级
 - 新增**卡片透明度**：模块里 0–100% 滑块，hook `mp.r#s` / `mp.r#P` 给卡片根 View 设 alpha

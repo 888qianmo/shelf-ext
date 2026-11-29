@@ -37,15 +37,19 @@ public class MainHook implements IXposedHookLoadPackage {
     private static final String TAG = "ShelfMax";
 
     /** 版本相关的精确目标（AssistantScreen 15.x）。 */
-    private static final String ADD_HELPER = "Nv.O";        // AddCardHelper
+    private static final String ADD_HELPER = "com.oplus.card.display.domain.w";   // AddCardHelper
     private static final String ADD_HELPER_METHOD = "c";    // addResidentCard 的实现
-    private static final String LIMIT_CLASS = "Nv.d";       // 总上限字段持有类
-    private static final String LIMIT_FIELD = "b";
-    private static final String TOAST_MAPPER = "pp.u";      // CardEffect.PopupEffect
+    private static final String LIMIT_CLASS = "com.oplus.card.display.domain.b";  // 总上限字段持有类
+    private static final String LIMIT_FIELD = "c";
+    private static final String TOAST_MAPPER = "";          // 新版未定位，留空即跳过
     /** 卡片市场的「添加到速览」管理器，上限判断就调它的 getSingleCardNum(type)。 */
-    private static final String LAUNCHER_MGR = "hr.c";      // AddLauncherCardManager
-    /** 卡片根 View 的类型：mp.r（extends FrameLayout），alpha 从这里注入。 */
-    private static final String CARD_VIEW = "mp.r";
+    private static final String LAUNCHER_MGR = "com.oplus.assistantscreen.drag.c";  // AddLauncherCardManager
+    /** 卡片根 View 的候选类（新版：cardcontainer.ui.*），方法 u(Context) 返回自身。 */
+    private static final String[] CARD_VIEWS = {
+            "com.oplus.assistantscreen.cardcontainer.ui.y",
+            "com.oplus.assistantscreen.cardcontainer.ui.i0",
+            "com.oplus.assistantscreen.cardcontainer.ui.CardStoreCardView",
+    };
     /** 特殊卡片类型的单独上限判定用的魔法类型号。 */
     private static final int MAGIC_TYPE = 0xD3ECF26;
 
@@ -94,7 +98,6 @@ public class MainHook implements IXposedHookLoadPackage {
         log("attach " + lp.packageName + " MAX_TOTAL=" + MAX_TOTAL);
         logVersion(lp.packageName);
 
-        hookIntegerResources();
         hookClassLoader();
         hookCardAlpha(lp.classLoader);
 
@@ -140,7 +143,7 @@ public class MainHook implements IXposedHookLoadPackage {
 
     private void ensureTargets(ClassLoader cl) {
         if (cl == null) return;
-        String[] names = {ADD_HELPER, LIMIT_CLASS, TOAST_MAPPER, LAUNCHER_MGR};
+        String[] names = {ADD_HELPER, LIMIT_CLASS, LAUNCHER_MGR};
         for (String n : names) {
             try {
                 inspect(Class.forName(n, false, cl));
@@ -208,9 +211,9 @@ public class MainHook implements IXposedHookLoadPackage {
 
         if (ADD_HELPER.equals(name)) { okHelper = true; hookAddHelper(c); return; }
         if (LIMIT_CLASS.equals(name)) { okLimit = true; patchTotalLimit(c); return; }
-        if (TOAST_MAPPER.equals(name)) { okToast = true; hookToastMapper(c); return; }
         if (LAUNCHER_MGR.equals(name)) { okMgr = true; hookLauncherMgr(c); return; }
 
+        if (!isAppClass(name)) return;
         if (!CLASS_KEY.matcher(name).matches()) return;
         if (IN_INSPECT.get() != null) return;
         IN_INSPECT.set(Boolean.TRUE);
@@ -381,9 +384,9 @@ public class MainHook implements IXposedHookLoadPackage {
             try {
                 final String mn = m.getName();
                 Class<?>[] ps = m.getParameterTypes();
-                if (ps.length != 1 || ps[0] != int.class) continue;
 
-                if ("c".equals(mn) && m.getReturnType() == int.class) {
+                // b(int): 同类卡片数量，UI/provider 拿它和 5 比较
+                if ("b".equals(mn) && ps.length == 1 && ps[0] == int.class && m.getReturnType() == int.class) {
                     XposedBridge.hookMethod(m, new XC_MethodHook() {
                         @Override
                         protected void afterHookedMethod(MethodHookParam p) {
@@ -401,21 +404,21 @@ public class MainHook implements IXposedHookLoadPackage {
                         }
                     });
                     n++;
-                } else if (("a".equals(mn) || "b".equals(mn)) && m.getReturnType() == int.class) {
+                } else if ("a".equals(mn) && m.getReturnType() == int.class) {
+                    // a(int,int,boolean): 真正调 launcher 加卡
                     XposedBridge.hookMethod(m, new XC_MethodHook() {
                         @Override
                         protected void afterHookedMethod(MethodHookParam p) {
-                            Object a0 = (p.args != null && p.args.length > 0) ? p.args[0] : null;
-                            log("hr.c#" + mn + "(" + a0 + ") -> " + p.getResult());
+                            log("drag.c#a(" + (p.args != null && p.args.length > 0 ? p.args[0] : "?") + ") -> " + p.getResult());
                         }
                     });
                     n++;
                 }
             } catch (Throwable t) {
-                log("hook hr.c failed: " + t);
+                log("hook drag.c failed: " + t);
             }
         }
-        log("hr.c hooked x" + n);
+        log("drag.c hooked x" + n);
     }
 
     /** pp.u#d(int)：UI 把结果码翻译成 toast 的地方，打日志便于核对。 */
@@ -469,33 +472,23 @@ public class MainHook implements IXposedHookLoadPackage {
      * alpha=100 时不动，交给应用自己的进场动画。
      */
     private void hookCardAlpha(ClassLoader cl) {
-        try {
-            Class<?> card = Class.forName(CARD_VIEW, false, cl);
-            int n = 0;
-            for (Method m : card.getDeclaredMethods()) {
-                String name = m.getName();
-                Class<?>[] ps = m.getParameterTypes();
-                if ("s".equals(name) && ps.length == 1 && m.getReturnType() == android.view.View.class) {
+        for (final String cn : CARD_VIEWS) {
+            try {
+                Class<?> card = Class.forName(cn, false, cl);
+                for (Method m : card.getDeclaredMethods()) {
+                    if (!"u".equals(m.getName())) continue;
+                    Class<?>[] ps = m.getParameterTypes();
+                    if (ps.length != 1 || m.getReturnType() != android.view.View.class) continue;
                     XposedBridge.hookMethod(m, new XC_MethodHook() {
                         @Override
                         protected void afterHookedMethod(MethodHookParam p) {
                             applyAlpha(p.getResult());
                         }
                     });
-                    n++;
-                } else if ("P".equals(name) && ps.length == 2 && m.getReturnType() == void.class) {
-                    XposedBridge.hookMethod(m, new XC_MethodHook() {
-                        @Override
-                        protected void afterHookedMethod(MethodHookParam p) {
-                            applyAlpha(p.thisObject);
-                        }
-                    });
-                    n++;
+                    log("card alpha hooked " + cn + "#u");
                 }
+            } catch (Throwable ignored) {
             }
-            log("card alpha hooked (" + CARD_VIEW + ") x" + n);
-        } catch (Throwable t) {
-            log("card alpha hook failed: " + t);
         }
     }
 
@@ -545,6 +538,12 @@ public class MainHook implements IXposedHookLoadPackage {
     }
 
     /** 宽泛规则：名字里带卡片/上限语义的方法。 */
+    /** 只对我们关心的两家（速览/桌面）自家代码生效，框架类一律跳过。 */
+    private static boolean isAppClass(String name) {
+        return name.startsWith("com.oplus.") || name.startsWith("com.coloros.")
+                || name.startsWith("com.heytap.");
+    }
+
     private void inspectInner(Class<?> c) {
         for (Method m : runSafely(c.getDeclaredMethods())) {
             if (m == null) continue;

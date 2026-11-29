@@ -128,7 +128,7 @@
                 android:orientation="horizontal">
 
                 <TextView style="@style/RowLabel" android:text="@string/row_ver" />
-                <TextView android:id="@+id/rowVer" style="@style/RowValue" android:text="17.0.54" />
+                <TextView android:id="@+id/rowVer" style="@style/RowValue" android:text="17.15.40" />
             </LinearLayout>
 
             <LinearLayout
@@ -148,7 +148,7 @@
                 android:orientation="horizontal">
 
                 <TextView style="@style/RowLabel" android:text="@string/row_hook" />
-                <TextView style="@style/RowValue" android:text="hr.c · Nv.O · Nv.d" />
+                <TextView style="@style/RowValue" android:text="drag.c · domain.w · domain.b" />
             </LinearLayout>
         </LinearLayout>
 
