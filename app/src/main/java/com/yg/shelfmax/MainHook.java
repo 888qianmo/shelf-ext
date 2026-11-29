@@ -102,6 +102,7 @@ public class MainHook implements IXposedHookLoadPackage {
         hookCardAlpha(lp.classLoader);
         hookCardAttach();
         hookWidgetViews(lp.classLoader);
+        hookDesktopCards(lp.classLoader);
 
         // 目标类可能早就加载过了，再主动找一次（不触发静态初始化）
         ensureTargets(lp.classLoader);
@@ -488,6 +489,12 @@ public class MainHook implements IXposedHookLoadPackage {
                         Object parent = p.thisObject;
                         String cn = child.getClass().getName();
                         String pn = parent == null ? "" : parent.getClass().getName();
+                        if (cn.startsWith("com.android.launcher") && !seenViews.contains(cn)) {
+                            if (seenViews.size() < 40) {
+                                seenViews.add(cn);
+                                log("desktop view: " + cn);
+                            }
+                        }
                         if (parent instanceof android.appwidget.AppWidgetHostView) {
                             applyAlphaForced(parent);
                             return;
@@ -555,6 +562,21 @@ public class MainHook implements IXposedHookLoadPackage {
     private static Class<?>[] WIDGET_CLASSES = new Class<?>[0];
 
     /** 桌面小组件宿主（launcher 自己的子类），创建/刷新时设 alpha。 */
+    private void hookDesktopCards(ClassLoader cl) {
+        try {
+            Class<?> base = Class.forName("com.android.launcher3.card.LauncherCardView", false, cl);
+            XposedBridge.hookAllConstructors(base, new XC_MethodHook() {
+                @Override
+                protected void afterHookedMethod(MethodHookParam p) {
+                    applyAlphaForced(p.thisObject);
+                }
+            });
+            log("desktop card ctor hooked (LauncherCardView)");
+        } catch (Throwable t) {
+            log("desktop card hook failed: " + t);
+        }
+    }
+
     private void hookWidgetViews(ClassLoader cl) {
         String[] names = {
                 "com.android.launcher3.widget.CustomLauncherAppWidgetHostView",
@@ -621,6 +643,7 @@ public class MainHook implements IXposedHookLoadPackage {
     }
 
     private static volatile boolean alphaLogged = false;
+    private static final java.util.Set<String> seenViews = new java.util.HashSet<String>();
 
     /** 小组件用：不受「仅速览页」开关影响。 */
     private static void applyAlphaForced(Object view) {

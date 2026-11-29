@@ -1,5 +1,11 @@
 # 更新记录
 
+## 3.2
+- 桌面卡片是**原生**实现（`com.android.launcher3.card.LauncherCardView`，194 个子类），不是 AppWidget：
+  新增 hook 该基类构造器 → 所有桌面卡片实例创建时设 alpha
+- 增加诊断日志 `desktop view: <类名>`（每种一行，最多 40 行），用来确认真实卡片类
+
+
 ## 3.1
 - 撤销 3.0 里对 `View#setAlpha` 的全局拦截（桌面小组件在多次强停后消失，虽未证实是该 hook 导致，但风险太高）
 - 改为只改 `CustomLauncherAppWidgetHostView#animateWdigetAlpha(float)` 的动画目标值
