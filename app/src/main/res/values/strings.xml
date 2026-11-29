@@ -12,7 +12,7 @@
     <string name="steps_title">使用步骤</string>
     <string name="step1">LSPosed 里启用本模块</string>
     <string name="step2">作用域勾选「速览」并保存</string>
-    <string name="step3">强行停止速览，再进相册添加卡片</string>
+    <string name="step3">点「重启速览 / 桌面」，或强停速览后重进</string>
     <string name="debug_title">排查</string>
     <string name="debug_hint">如果加不上，用这条命令看命中情况</string>
     <string name="btn_copy">复制命令</string>
@@ -36,4 +36,9 @@
     <string name="restart_doing">正在重启…</string>
     <string name="restart_done">已重启：速览 / 桌面</string>
     <string name="restart_fail">重启失败，可能没有授予 root</string>
+    <string name="shelf_scope_label">速览页内的卡片也变透明</string>
+    <string name="shelf_scope_sub">关掉后只作用于桌面小组件</string>
+    <string name="all_widgets_label">所有桌面小组件</string>
+    <string name="all_widgets_sub">关掉时只匹配相册 / 速览的小部件</string>
+    <string name="chip_fmt">模块 %1$s · 适配速览 17.15.40</string>
 </resources>

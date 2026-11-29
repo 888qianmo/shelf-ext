@@ -505,11 +505,11 @@ public class MainHook implements IXposedHookLoadPackage {
                             if (info == null) return;
                             Object cn = info.getClass().getField("provider").get(info);
                             String pkg = (String) cn.getClass().getField("packageName").get(cn);
-                            log("widget host: " + pkg);
-                            if ("com.coloros.gallery3d".equals(pkg)
+                            boolean whitelisted = "com.coloros.gallery3d".equals(pkg)
                                     || "com.android.launcher".equals(pkg)
-                                    || "com.oplus.assistantscreen".equals(pkg)) {
-                                applyAlpha(p.thisObject);
+                                    || "com.oplus.assistantscreen".equals(pkg);
+                            if (whitelisted || RemoteConfig.allWidgets()) {
+                                applyAlphaForced(p.thisObject);
                             }
                         } catch (Throwable ignored) {
                         }
@@ -552,7 +552,27 @@ public class MainHook implements IXposedHookLoadPackage {
 
     private static volatile boolean alphaLogged = false;
 
+    /** 小组件用：不受「仅速览页」开关影响。 */
+    private static void applyAlphaForced(Object view) {
+        if (!(view instanceof android.view.View)) return;
+        try {
+            int a = RemoteConfig.alpha();
+            if (a >= 100) return;
+            android.view.View v = (android.view.View) view;
+            float target = a / 100f;
+            if (Math.abs(v.getAlpha() - target) > 0.01f) {
+                v.setAlpha(target);
+                if (!alphaLogged) {
+                    alphaLogged = true;
+                    log("小组件透明度 -> " + a + "% (" + v.getClass().getName() + ")");
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     private static void applyAlpha(Object view) {
+        if (!RemoteConfig.shelfPage()) return;   // 只作用于桌面小组件时跳过速览页卡片
         if (!(view instanceof android.view.View)) return;
         try {
             int a = RemoteConfig.alpha();

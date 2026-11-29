@@ -14,6 +14,7 @@ import android.os.Looper;
 import android.view.View;
 import android.widget.SeekBar;
 import android.widget.Switch;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -33,7 +34,7 @@ public class MainActivity extends Activity {
         TextView chip = (TextView) findViewById(R.id.versionChip);
         if (chip != null) {
             chip.setText(ver.length() > 0
-                    ? ("模块 " + ver + " · 适配速览 17.0.54")
+                    ? getString(R.string.chip_fmt, ver)
                     : getString(R.string.chip_default));
         }
 
@@ -60,6 +61,29 @@ public class MainActivity extends Activity {
 
                 @Override
                 public void onStopTrackingTouch(SeekBar bar) {
+                }
+            });
+        }
+
+        Switch swShelfPage = (Switch) findViewById(R.id.swShelfPage);
+        Switch swAllWidgets = (Switch) findViewById(R.id.swAllWidgets);
+        if (swShelfPage != null) {
+            swShelfPage.setChecked(st.shelfPage);
+            swShelfPage.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+                @Override
+                public void onCheckedChanged(android.widget.CompoundButton b, boolean checked) {
+                    st.shelfPage = checked;
+                    st.save(MainActivity.this);
+                }
+            });
+        }
+        if (swAllWidgets != null) {
+            swAllWidgets.setChecked(st.allWidgets);
+            swAllWidgets.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+                @Override
+                public void onCheckedChanged(android.widget.CompoundButton b, boolean checked) {
+                    st.allWidgets = checked;
+                    st.save(MainActivity.this);
                 }
             });
         }

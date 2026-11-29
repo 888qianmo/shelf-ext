@@ -14,7 +14,7 @@ public class SettingsProvider extends ContentProvider {
 
     public static final String AUTHORITY = "com.yg.shelfmax.settings";
     public static final Uri URI = Uri.parse("content://" + AUTHORITY + "/config");
-    public static final String[] COLUMNS = {"alpha", "gif", "motion"};
+    public static final String[] COLUMNS = {"alpha", "gif", "motion", "shelf", "allwidget"};
 
     @Override
     public boolean onCreate() {
@@ -26,7 +26,8 @@ public class SettingsProvider extends ContentProvider {
                         String[] selectionArgs, String sortOrder) {
         Settings s = Settings.load(getContext());
         MatrixCursor c = new MatrixCursor(COLUMNS);
-        c.addRow(new Object[]{s.alpha, s.gif ? 1 : 0, s.motion ? 1 : 0});
+        c.addRow(new Object[]{s.alpha, s.gif ? 1 : 0, s.motion ? 1 : 0,
+                s.shelfPage ? 1 : 0, s.allWidgets ? 1 : 0});
         return c;
     }
 

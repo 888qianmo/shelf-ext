@@ -18,6 +18,8 @@ final class RemoteConfig {
     private static int alpha = 100;
     private static boolean gif = true;
     private static boolean motion = true;
+    private static boolean shelfPage = true;
+    private static boolean allWidgets = false;
     private static boolean everRead = false;
 
     private RemoteConfig() {
@@ -38,6 +40,8 @@ final class RemoteConfig {
                     alpha = c.getInt(0);
                     gif = c.getInt(1) != 0;
                     motion = c.getInt(2) != 0;
+                    if (c.getColumnCount() > 3) shelfPage = c.getInt(3) != 0;
+                    if (c.getColumnCount() > 4) allWidgets = c.getInt(4) != 0;
                     everRead = true;
                 }
             } finally {
@@ -63,6 +67,16 @@ final class RemoteConfig {
     static boolean motion() {
         refreshIfStale();
         return motion;
+    }
+
+    static boolean shelfPage() {
+        refreshIfStale();
+        return shelfPage;
+    }
+
+    static boolean allWidgets() {
+        refreshIfStale();
+        return allWidgets;
     }
 
     private static Context appContext() {
